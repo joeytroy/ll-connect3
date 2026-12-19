@@ -499,13 +499,6 @@ void FanProfilePage::setupControls()
     controlBarLayout->addSpacing(12);
     controlBarLayout->addWidget(rpmLabel);
     controlBarLayout->addWidget(m_targetRpmSpin);
-    controlBarLayout->addSpacing(12);
-
-    m_smoothModeCheck = new QCheckBox("Smooth mode");
-    m_smoothModeCheck->setToolTip("Follow the fan curve exactly, ignore brief temperature spikes and change "
-                                  "speed gradually. Turn on if fans surge on light loads (e.g. Ryzen CPUs).");
-    connect(m_smoothModeCheck, &QCheckBox::toggled, this, &FanProfilePage::onSmoothModeToggled);
-    controlBarLayout->addWidget(m_smoothModeCheck);
     controlBarLayout->addStretch();
     
     curveColumn->addLayout(controlBarLayout);
@@ -529,8 +522,16 @@ void FanProfilePage::setupControls()
     m_defaultButton->setToolTip("Reset current port's curve to the selected profile default");
     connect(m_defaultButton, &QPushButton::clicked, this, &FanProfilePage::onDefaultClicked);
     
+    // Smooth mode sits under the buttons: the control bar has no room for it at the default window width
+    m_smoothModeCheck = new QCheckBox("Smooth mode");
+    m_smoothModeCheck->setToolTip("Follow the fan curve exactly, ignore brief temperature spikes and change "
+                                  "speed gradually. Turn on if fans surge on light loads (e.g. Ryzen CPUs).");
+    connect(m_smoothModeCheck, &QCheckBox::toggled, this, &FanProfilePage::onSmoothModeToggled);
+
     buttonsLayout->addWidget(m_applyToAllButton);
     buttonsLayout->addWidget(m_defaultButton);
+    buttonsLayout->addSpacing(4);
+    buttonsLayout->addWidget(m_smoothModeCheck);
     buttonsLayout->addStretch();
     
     fanCurveLayout->addLayout(buttonsLayout);
