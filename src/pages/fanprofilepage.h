@@ -142,6 +142,7 @@ private:
     
     // Cached temperature for real-time updates
     int m_cachedTemperature;
+    quint64 m_temperatureReadingSeq = 0;  // bumped on every new reading; lets the controller tell new samples from repeats
     int m_temperatureCounter;
     
     // Cached CPU and GPU load

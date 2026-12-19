@@ -673,6 +673,7 @@ void FanProfilePage::updateTemperature()
         int tempVariation = (m_temperatureCounter % 120) - 60; // -60 to +60 variation
         m_cachedTemperature = qMax(25, qMin(85, baseTemp + tempVariation));
     }
+    ++m_temperatureReadingSeq;
 }
 
 void FanProfilePage::updateFanRPMs()
@@ -1216,19 +1217,29 @@ void FanProfilePage::controlFanSpeeds()
     
     // --- state (static inside controlFanSpeeds or make members) ---
     static double Tf = 0.0;                // filtered temp
-    static std::deque<double> hist;        // short history for derivative
     static QMap<int, int> rpm_out;         // Per-port RPM output
     static QElapsedTimer stepTimer;
-    
+    // Heating-rate state: computed from raw readings (every ~500 ms), not from the 50 ms control ticks
+    static QElapsedTimer readingClock;
+    static std::deque<std::pair<qint64, int>> readings;  // (ms, °C) of the most recent readings
+    static quint64 lastReadingSeq = 0;
+    static double dTdtHeld = 0.0;
+
     // Initialize rpm_out for all ports if empty
     if (rpm_out.isEmpty()) {
         for (int port = 1; port <= 4; ++port) {
             rpm_out[port] = 0;
         }
     }
-    
-    double dt = stepTimer.isValid() ? stepTimer.restart()/1000.0 : 0.1;
-    if (dt <= 0) dt = 0.1;
+
+    // Real time since the last control step. The loop runs every 50 ms, but it is also called
+    // from UI events, so measure it instead of assuming. Clamp so a stall can't cause a huge step.
+    double dt = 0.05;
+    if (stepTimer.isValid()) {
+        dt = std::clamp(stepTimer.restart() / 1000.0, 0.01, 1.0);
+    } else {
+        stepTimer.start();
+    }
 
     // 1) Temperature filter
     int Traw = currentTemp;  // your measured temp
@@ -1243,16 +1254,31 @@ void FanProfilePage::controlFanSpeeds()
     }
     Tf += alpha * (Traw - Tf);
 
-    // Keep short history for derivative (0.3s)
-    int histMax = std::max(2, int(std::round(0.3 / dt)));
-    hist.push_back(Tf);
-    while ((int)hist.size() > histMax) hist.pop_front();
+    // 2) Temperature rate of change, updated only when a new reading arrives and held in between.
+    // Readings are whole degrees every ~500 ms, so a derivative taken over the 50 ms control ticks
+    // turned every 1 °C step (or a sub-second Tctl spike) into a 5-10 °C/s "heat-up" and maxed the fans.
+    // Count it as heating only if the last kRises readings all rose (~1.5 s of sustained climb) and the
+    // total rise is at least kMinRiseC. A short burst (clicking a tab) lifts Tctl for 1-2 readings and
+    // then stops; real load keeps climbing. Rate used = the slowest of those steps.
+    constexpr size_t kRises = 3;
+    constexpr int kMinRiseC = 3;
+    if (m_temperatureReadingSeq != lastReadingSeq) {
+        lastReadingSeq = m_temperatureReadingSeq;
+        if (!readingClock.isValid()) readingClock.start();
+        readings.emplace_back(readingClock.elapsed(), Traw);
+        while (readings.size() > kRises + 1) readings.pop_front();
 
-    // 2) Calculate temperature rate of change
-    double dTdt = 0.0;
-    if (hist.size() >= 2) dTdt = (hist.back() - hist.front()) / std::max(0.1, dt*(hist.size()-1));
-    if (dTdt < 0) dTdt = 0;  // Only care about heating
-    if (dTdt > 10.0) dTdt = 10.0;  // Allow very high rate of change
+        dTdtHeld = 0.0;
+        if (readings.size() == kRises + 1 && readings.back().second - readings.front().second >= kMinRiseC) {
+            double minSlope = 10.0;
+            for (size_t i = 1; i < readings.size(); ++i) {
+                const double secs = std::max(0.1, (readings[i].first - readings[i - 1].first) / 1000.0);
+                minSlope = std::min(minSlope, (readings[i].second - readings[i - 1].second) / secs);
+            }
+            if (minSlope > 0) dTdtHeld = minSlope;
+        }
+    }
+    double dTdt = std::min(dTdtHeld, 10.0);  // Allow very high rate of change
 
     // Determine if heating
     // Smooth mode follows the curve only: no look-ahead, feed-forward or boost
