@@ -2,7 +2,7 @@
 
 Complete Linux support for the Lian Li SL‑Infinity hub: a kernel fan driver and a Qt desktop app that mirrors Windows L‑Connect 3.
 
-#### [1.4.0] - 2026-08-29 — DKMS kernel driver & CI [CHANGELOG Information](CHANGELOG.md)
+#### [1.5.0] - 2026-12-19 — Smooth mode & steadier fan control [CHANGELOG Information](CHANGELOG.md)
 
 ## Support This Project
 
@@ -97,7 +97,7 @@ The uninstall script removes the app, the kernel module (deregistering it from D
 
 <img src="docs/screenshots/systeminfo.png" width="600"/>
 
-- **Fan Profile** — Per‑port custom fan curves with 4 presets (Quiet, Standard, High Speed, Full Speed) and 3 custom slots. Each port can have its own curve driven by CPU or GPU temperature, with specific temp/RPM targets per port. **Click any point on the curve** to select it, then dial the exact temperature/RPM into the editor — no more being stuck editing a single anchor. Ports can be renamed with custom labels. **Real RPM** is read directly from the hub hardware and displayed per port — no more estimated values.
+- **Fan Profile** — Per‑port custom fan curves with 4 presets (Quiet, Standard, High Speed, Full Speed) and 3 custom slots. Each port can have its own curve driven by CPU or GPU temperature, with specific temp/RPM targets per port. **Click any point on the curve** to select it, then dial the exact temperature/RPM into the editor — no more being stuck editing a single anchor. Ports can be renamed with custom labels. **Real RPM** is read directly from the hub hardware and displayed per port — no more estimated values. Turn on **Smooth mode** if your fans surge on light loads (common on Ryzen CPUs): it ignores brief temperature spikes, follows the curve exactly and ramps speed gradually.
 
 <img src="docs/screenshots/fanprofile.png" width="600"/>
 
@@ -105,7 +105,7 @@ The uninstall script removes the app, the kernel module (deregistering it from D
 
 <img src="docs/screenshots/lighting.png" width="600"/>
 
-- **Settings** — Startup behavior (minimize on launch), automatic update checking against GitHub releases, fan port configuration, temperature unit (°C/°F), and developer debug options. **Import / Export** your fan curves, lighting colors, profile names and port labels to a JSON file to back them up or share them between machines. Reset all settings to defaults with one click.
+- **Settings** — Startup behavior (minimize on launch), automatic update checking against the latest version on GitHub, fan port configuration, temperature unit (°C/°F), and developer debug options. **Import / Export** your fan curves, lighting colors, profile names and port labels to a JSON file to back them up or share them between machines. Reset all settings to defaults with one click.
 
 <img src="docs/screenshots/settings.png" width="600"/>
 

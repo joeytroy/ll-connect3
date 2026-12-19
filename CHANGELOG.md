@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.5.0] - 2026-12-19 — Smooth mode & steadier fan control
+
+### Added
+- **Smooth mode**: New optional checkbox next to the RPM box on the Fan Profile page (off by default, saved as `FanControl/SmoothMode`). When on, the CPU/GPU temperature is filtered with a ~4 s heating / ~6 s cooling time constant so brief spikes are ignored, fan speed follows the curve exactly (no look-ahead, feed-forward or boost), and speed changes ramp gradually (300 RPM/s up, 200 RPM/s down). Useful on CPUs whose temperature jumps for a split second on light loads, such as Ryzen. Contributed by jeiku5 in [#29](https://github.com/joeytroy/ll-connect3/pull/29).
+
+### Fixed
+- **Fans surging on light loads**: With Smooth mode off, the predictive fan controller treated every 1 °C step and every sub-second temperature spike as a fast heat-up, briefly driving the fans far above the curve (up to 98% duty where the Quiet curve asked for ~48%). The heating rate is now calculated only when a new temperature reading arrives, and counts as heating only after a sustained climb (3 rising readings in a row, at least 3 °C in total). Fans still respond just as quickly to real load. Resolves [#30](https://github.com/joeytroy/ll-connect3/issues/30) in [#31](https://github.com/joeytroy/ll-connect3/pull/31).
+- **Fan control timing**: The controller's step timer was never started, so every step assumed 0.1 s had passed when the loop actually runs every 50 ms. It now measures the real time between steps.
+- **Fan Profile control bar cut off**: At the default window width the Smooth mode checkbox squeezed the control bar, truncating "Control Source" and overlapping the Temp and RPM boxes. The checkbox now sits under the Apply To All and Default buttons.
+
+### Changed
+- **Docs**: README and screenshots updated for 1.5.0.
+- **Version**: Bumped to 1.5.0.
+
+---
+
 ## [1.4.0] - 2026-08-29 — DKMS kernel driver & CI
 
 ### Added
