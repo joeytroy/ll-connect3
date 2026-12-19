@@ -35,6 +35,7 @@ private slots:
     void onFanSizeChanged(int port);
     void onRenameCustomProfile(int profileNum);
     void onSensorSourceChanged(int index);
+    void onSmoothModeToggled(bool checked);
     void onTargetTemperatureChanged(int value);
     void onTargetRPMChanged(int value);
     void onPortNameEdited(QTableWidgetItem *item);
@@ -107,6 +108,8 @@ private:
     
     // New control section: sensor source + numeric temp/RPM editor
     QComboBox *m_sensorSourceCombo;
+    QCheckBox *m_smoothModeCheck = nullptr;
+    bool m_smoothMode = false;
     QSpinBox  *m_targetTempSpin;
     QSpinBox  *m_targetRpmSpin;
     

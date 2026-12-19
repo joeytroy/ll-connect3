@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QRandomGenerator>
 #include <QSettings>
+#include <QCheckBox>
 #include <QMap>
 #include <cmath>
 #include <vector>
@@ -102,6 +103,10 @@ FanProfilePage::FanProfilePage(QWidget *parent)
             if (m_sensorSourceCombo) {
                 m_sensorSourceCombo->setCurrentIndex(1);
             }
+        }
+        m_smoothMode = fanControlSettings.value("SmoothMode", false).toBool();
+        if (m_smoothModeCheck) {
+            m_smoothModeCheck->setChecked(m_smoothMode);
         }
     }
     
@@ -494,6 +499,13 @@ void FanProfilePage::setupControls()
     controlBarLayout->addSpacing(12);
     controlBarLayout->addWidget(rpmLabel);
     controlBarLayout->addWidget(m_targetRpmSpin);
+    controlBarLayout->addSpacing(12);
+
+    m_smoothModeCheck = new QCheckBox("Smooth mode");
+    m_smoothModeCheck->setToolTip("Follow the fan curve exactly, ignore brief temperature spikes and change "
+                                  "speed gradually. Turn on if fans surge on light loads (e.g. Ryzen CPUs).");
+    connect(m_smoothModeCheck, &QCheckBox::toggled, this, &FanProfilePage::onSmoothModeToggled);
+    controlBarLayout->addWidget(m_smoothModeCheck);
     controlBarLayout->addStretch();
     
     curveColumn->addLayout(controlBarLayout);
@@ -1218,9 +1230,17 @@ void FanProfilePage::controlFanSpeeds()
     double dt = stepTimer.isValid() ? stepTimer.restart()/1000.0 : 0.1;
     if (dt <= 0) dt = 0.1;
 
-    // 1) Very fast asymmetric filter - almost instant response when heating
+    // 1) Temperature filter
     int Traw = currentTemp;  // your measured temp
-    double alpha = (Traw >= Tf) ? 0.95 : 0.60;  // VERY fast heating response, moderate cooling
+    double alpha;
+    if (m_smoothMode) {
+        // Smooth mode: time-constant filter (~4 s heating, ~6 s cooling). Ryzen Tctl jumps several
+        // degrees for a fraction of a second on light loads; this keeps those spikes from moving the fans.
+        const double tau = (Traw >= Tf) ? 4.0 : 6.0;
+        alpha = (Tf == 0.0) ? 1.0 : 1.0 - std::exp(-dt / tau);
+    } else {
+        alpha = (Traw >= Tf) ? 0.95 : 0.60;  // VERY fast heating response, moderate cooling
+    }
     Tf += alpha * (Traw - Tf);
 
     // Keep short history for derivative (0.3s)
@@ -1235,7 +1255,8 @@ void FanProfilePage::controlFanSpeeds()
     if (dTdt > 10.0) dTdt = 10.0;  // Allow very high rate of change
 
     // Determine if heating
-    const bool heating = (dTdt > 0.02);   // very small threshold
+    // Smooth mode follows the curve only: no look-ahead, feed-forward or boost
+    const bool heating = !m_smoothMode && (dTdt > 0.02);   // very small threshold
 
     // 3-8) Control each port individually using its custom curve
     for (int port = 1; port <= 4; ++port) {
@@ -1260,8 +1281,10 @@ void FanProfilePage::controlFanSpeeds()
         double up_slew = 1500.0;    // RPM/s upward (VERY FAST)
         double down_slew = 200.0;   // RPM/s downward (moderate)
         
-        // Even faster at high temperatures
-        if (Tf > 65.0) {
+        if (m_smoothMode) {
+            up_slew = 300.0;        // gradual, quiet ramps
+            down_slew = 200.0;
+        } else if (Tf > 65.0) {     // Even faster at high temperatures
             up_slew = 2000.0;       // EXTREMELY fast at high temps
             down_slew = 300.0;      // Faster cooling too
         }
@@ -1710,6 +1733,13 @@ void FanProfilePage::onSensorSourceChanged(int index)
     QSettings settings("LConnect3", "FanControl");
     QString source = (m_sensorSourceCombo && m_sensorSourceCombo->currentIndex() == 1) ? "GPU" : "CPU";
     settings.setValue("ControlSource", source);
+}
+
+void FanProfilePage::onSmoothModeToggled(bool checked)
+{
+    m_smoothMode = checked;
+    QSettings settings("LConnect3", "FanControl");
+    settings.setValue("SmoothMode", checked);
 }
 
 void FanProfilePage::onTargetTemperatureChanged(int value)
